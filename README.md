@@ -1,0 +1,98 @@
+# Secret Variables
+
+Keep credentials out of the startup form, and out of the database in plain text.
+
+> **Status: early.** The mechanism this depends on is verified against a running panel
+> (see below), but the user interface is not built yet. Not ready to install.
+
+---
+
+## What is Pelican Panel?
+
+[Pelican](https://pelican.dev) is a free, open-source **game server control panel** —
+a web interface for creating and managing game servers, each in its own Docker container.
+**Plugins** extend it without modifying core files, and the
+**[Pelican Hub](https://hub.pelican.dev/plugins)** is where you find them.
+
+---
+
+## The problem
+
+Some games cannot be installed anonymously. Project Zomboid, for example, needs a Steam
+account that owns the game, so the server's egg asks for `STEAM_USER` and `STEAM_PASS`.
+
+Those go into `server_variables.variable_value` — an ordinary column — and the **Startup**
+page renders them in an ordinary text input. The consequence:
+
+- Anyone who can open the server's Startup page reads the password
+- Anyone with database access, or a copy of a backup, reads it too
+- It stays there forever, long after the install that needed it
+
+That is a third-party credential belonging to the person who set the server up, sitting in
+the clear in someone else's infrastructure.
+
+## What this plugin does
+
+Marks chosen variables as **secret**. For those:
+
+- The value is stored **encrypted** in this plugin's own table, using the panel's
+  `APP_KEY` — not in `server_variables`
+- The Startup page shows a write-only field: you can replace the value, you cannot read it
+  back
+- The real value is handed to wings **only when the container configuration is built**
+
+## Why it cannot simply encrypt the existing column
+
+wings needs the plaintext to start the container. Encryption at rest is only half the
+answer — something has to put the value back on the way out.
+
+Pelican has exactly the right seam for that. `EnvironmentService::handle()` builds the
+environment from the server's variables, then applies dynamically registered keys **after**
+them, writing with `put()`:
+
+```php
+foreach ($this->additional as $key => $closure) {
+    $variables->put($key, call_user_func($closure, $server));
+}
+```
+
+So a registered key with the same name wins. The plugin registers one per managed
+variable, and each closure decrypts on demand.
+
+**One catch, measured rather than assumed:** `EnvironmentService` has no container
+binding, so every injection gets a fresh instance and anything registered at boot is
+thrown away. The plugin binds it as a singleton in `register()` first. Verified end to
+end against a running panel — the overridden value arrives in
+`ServerConfigurationStructureService::handle()['environment']`.
+
+## What it does *not* do
+
+**It does not stop a value from being needed at boot.** A common instinct is to use the
+credential during install and then delete it. For Steam games that breaks quietly: the
+`steamcmd` images run an update on **every** container start —
+
+```sh
+## Update server via SteamCMD if AUTO_UPDATE is 1 or not set
+if [ -z ${AUTO_UPDATE} ] || [ "${AUTO_UPDATE}" == "1" ]; then
+    if [ "${STEAM_USER}" == "" ]; then STEAM_USER=anonymous; fi
+```
+
+— note that an unset `AUTO_UPDATE` counts as on, and an empty user falls back to
+`anonymous`, which cannot fetch a game that requires ownership. The server may still
+start from the files it already has, while every boot fails to update. Deleting
+credentials after install is only safe with `AUTO_UPDATE=0`, and that is a per-game
+decision, not something a plugin can infer.
+
+This plugin therefore keeps the value — it just stops it being readable.
+
+**It is not protection against a compromised panel.** The panel holds the key; anything
+that can run code as the panel can decrypt. What this defends against is casual exposure:
+the Startup page, a database dump, a backup file, a screenshot.
+
+## Requirements
+
+- Pelican Panel `v1.0.0-beta35` or newer
+
+## License
+
+[MIT](LICENSE)
