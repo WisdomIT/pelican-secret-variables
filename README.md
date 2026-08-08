@@ -2,8 +2,9 @@
 
 Keep credentials out of the startup form, and out of the database in plain text.
 
-> **Status: early.** The mechanism and the interfaces work end to end, verified against a
-> running panel. Not yet exercised by real users — treat it as a beta.
+> **Status: early but in use.** The mechanism and both interfaces work end to end,
+> verified against a running panel. Released at v0.1.0 — the surface may still move
+> before 1.0.
 
 ---
 

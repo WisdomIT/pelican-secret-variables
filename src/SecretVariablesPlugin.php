@@ -85,11 +85,22 @@ class SecretVariablesPlugin implements Plugin, HasPluginSettings
      */
     private function variableDescriptions(): array
     {
-        return SecretVariable::query()
+        $descriptions = SecretVariable::query()
             ->selectRaw('env_variable, count(*) as total')
             ->groupBy('env_variable')
             ->pluck('total', 'env_variable')
             ->map(fn ($total) => trans('secret-variables::strings.stored_on', ['count' => $total]))
             ->all();
+
+        // Names that are credentials on the eggs Pelican ships. Marked, never ticked
+        // automatically — managing a variable moves its value, which is not something to
+        // do behind an admin's back.
+        foreach ((array) config('secret-variables.suggested', []) as $name) {
+            $descriptions[$name] = isset($descriptions[$name])
+                ? $descriptions[$name] . ' · ' . trans('secret-variables::strings.suggested')
+                : trans('secret-variables::strings.suggested');
+        }
+
+        return $descriptions;
     }
 }
