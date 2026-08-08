@@ -134,6 +134,16 @@ This plugin therefore keeps the value — it just stops it being readable.
 that can run code as the panel can decrypt. What this defends against is casual exposure:
 the Startup page, a database dump, a backup file, a screenshot.
 
+## After changing which variables are managed
+
+Restart the queue workers. The environment overrides are registered once per process, so
+a long-lived worker keeps the old set — web requests pick it up immediately, background
+jobs do not. Until they restart, a newly managed variable resolves to an empty value in
+anything the queue builds.
+
+The plugin does not do this for you on purpose: bouncing the queue is a heavier action
+than a settings save should quietly take.
+
 ## Requirements
 
 - Pelican Panel `v1.0.0-beta35` or newer

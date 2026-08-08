@@ -76,6 +76,12 @@ class SecretVariablesProvider extends ServiceProvider
      *
      *    So moving a variable under management has to be treated as a deploy-shaped
      *    operation: write the row, forget the cache, restart workers.
+     *
+     *    Restarting workers automatically on save was considered and **deliberately not
+     *    done**. Managing a variable is a rare, admin-initiated act, and having a settings
+     *    form reach out and bounce the queue is a surprising amount of blast radius for
+     *    it — a stuck or mid-flight job would be paid for by someone who did not ask.
+     *    It is documented instead.
      */
     private function registerOverrides(): void
     {
