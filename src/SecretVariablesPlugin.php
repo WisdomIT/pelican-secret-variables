@@ -38,6 +38,13 @@ class SecretVariablesPlugin implements Plugin, HasPluginSettings
                 ->schema([
                     CheckboxList::make('managed')
                         ->hiddenLabel()
+                        // ⚠ Redundant on beta36 and **required** below it. beta36 added
+                        //   getSettingsFormData() to HasPluginSettings and fills the form
+                        //   with it (PluginResource: ->fillForm(...)); older panels have
+                        //   no such call, so without a default the list renders empty —
+                        //   and saving an empty list un-manages every variable. Keep this
+                        //   until beta36 is the floor.
+                        ->default(fn () => ManagedVariable::names())
                         ->options($this->variableOptions())
                         ->descriptions($this->variableDescriptions())
                         ->columns(2)
