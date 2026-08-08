@@ -3,6 +3,7 @@
 namespace WisdomIT\SecretVariables\Providers;
 
 use App\Services\Servers\EnvironmentService;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use WisdomIT\SecretVariables\Models\SecretVariable;
 
@@ -52,9 +53,28 @@ class SecretVariablesProvider extends ServiceProvider
      *
      * ⚠ The closure runs **per server** at config-build time, so it must stay cheap and
      *   must not assume a request context — wings config is also rebuilt from queue jobs.
+     *
+     * 🔴 Registration happens once per process, for the names known at that moment. Two
+     *    consequences to design around, not to discover later:
+     *
+     *      - Marking a *new* variable secret does not take effect in an already-booted
+     *        process. Web requests are fine (fresh container each time), but **queue
+     *        workers are long-lived** — they need restarting, exactly like a code deploy.
+     *      - Until it does take effect, that variable resolves from `server_variables`,
+     *        which the plugin blanks. An empty value, not the old one.
+     *
+     *    So moving a variable under management has to be treated as a deploy-shaped
+     *    operation: write the row, forget the cache, restart workers.
      */
     private function registerOverrides(): void
     {
+        // 🔴 The provider boots before this plugin's own migration has ever run — the
+        //    panel boots the app to install and migrate. Querying unguarded takes the
+        //    whole panel down with "no such table" (measured on first deploy).
+        if (!Schema::hasTable('secret_variables')) {
+            return;
+        }
+
         $environment = $this->app->make(EnvironmentService::class);
 
         foreach (SecretVariable::managedEnvNames() as $envName) {

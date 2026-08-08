@@ -65,6 +65,38 @@ thrown away. The plugin binds it as a singleton in `register()` first. Verified 
 end against a running panel — the overridden value arrives in
 `ServerConfigurationStructureService::handle()['environment']`.
 
+## Using it from another plugin
+
+`WisdomIT\SecretVariables\SecretVariables` is the supported surface. The model, the
+table and the provider are internal.
+
+```php
+$api = 'WisdomIT\SecretVariables\SecretVariables';
+
+if (class_exists($api) && $api::isManaged('STEAM_PASS')) {
+    $api::put($server, 'STEAM_PASS', $value, $actor);
+} else {
+    // not installed, or that variable is not managed here — do not store the value
+}
+```
+
+| | |
+|---|---|
+| `isManaged(string $env): bool` | Is this variable held here? Check before writing |
+| `has(Server, string $env): bool` | Does this server have a value set? |
+| `put(Server, string $env, string $value, ?User $actor)` | Store or replace |
+| `forget(Server, string $env)` | Remove |
+| `managed(): array` | Every managed env name, for callers masking their own output |
+| `SecretVariables::PLACEHOLDER` | What to display in place of a value |
+
+⚠ **There is no getter, on purpose.** Reading a secret back is the thing this plugin
+exists to prevent. The only consumer of the plaintext is the environment builder, inside
+this plugin.
+
+⚠ Guard the call with `class_exists`. A plugin that hard-depends on this one breaks on
+every panel that does not have it — and storing a credential in `server_variables` as a
+fallback would defeat the point, so the honest fallback is usually to refuse the value.
+
 ## What it does *not* do
 
 **It does not stop a value from being needed at boot.** A common instinct is to use the
