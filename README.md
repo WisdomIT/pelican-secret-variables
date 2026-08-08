@@ -2,8 +2,8 @@
 
 Keep credentials out of the startup form, and out of the database in plain text.
 
-> **Status: early.** The mechanism this depends on is verified against a running panel
-> (see below), but the user interface is not built yet. Not ready to install.
+> **Status: early.** The mechanism and the interfaces work end to end, verified against a
+> running panel. Not yet exercised by real users — treat it as a beta.
 
 ---
 
@@ -33,13 +33,26 @@ the clear in someone else's infrastructure.
 
 ## What this plugin does
 
-Marks chosen variables as **secret**. For those:
+An admin picks which variables are secret, on the plugin's **Settings** screen. For those:
 
 - The value is stored **encrypted** in this plugin's own table, using the panel's
   `APP_KEY` — not in `server_variables`
 - The Startup page shows a write-only field: you can replace the value, you cannot read it
   back
 - The real value is handed to wings **only when the container configuration is built**
+
+### The write is stopped once, not per form
+
+Guarding the Startup form would not be enough — `server_variables` is also written by the
+application API and by other plugins that provision servers. The diversion happens on the
+`ServerVariable` model itself, so every path goes through it. The form guard is
+presentation only.
+
+### Un-managing a variable is destructive
+
+Stored values are **not** put back into `server_variables` — restoring them would
+re-expose exactly what was being hidden. They stay here, inert, and come back if the
+variable is managed again. Until then the servers using it get an empty value.
 
 ## Why it cannot simply encrypt the existing column
 

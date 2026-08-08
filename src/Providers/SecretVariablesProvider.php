@@ -5,7 +5,10 @@ namespace WisdomIT\SecretVariables\Providers;
 use App\Services\Servers\EnvironmentService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
+use WisdomIT\SecretVariables\Models\ManagedVariable;
 use WisdomIT\SecretVariables\Models\SecretVariable;
+use WisdomIT\SecretVariables\Support\StartupFieldGuard;
+use WisdomIT\SecretVariables\Support\VariableInterceptor;
 
 /**
  * Secret Variables — keep credentials out of the startup form and out of the database
@@ -45,7 +48,15 @@ class SecretVariablesProvider extends ServiceProvider
         $this->loadMigrationsFrom(dirname(__DIR__, 2) . '/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2) . '/lang', 'secret-variables');
 
-        $this->app->booted(fn () => $this->registerOverrides());
+        $this->app->booted(function (): void {
+            $this->registerOverrides();
+
+            // 쓰기는 모델 계층에서 한 번만 막는다 — 폼·API·타 플러그인 전부 여기를 지난다.
+            VariableInterceptor::register();
+
+            // 보여 주는 쪽은 Startup 폼에서만 손본다.
+            StartupFieldGuard::register();
+        });
     }
 
     /**
@@ -71,13 +82,13 @@ class SecretVariablesProvider extends ServiceProvider
         // 🔴 The provider boots before this plugin's own migration has ever run — the
         //    panel boots the app to install and migrate. Querying unguarded takes the
         //    whole panel down with "no such table" (measured on first deploy).
-        if (!Schema::hasTable('secret_variables')) {
+        if (!Schema::hasTable('secret_variables') || !Schema::hasTable('secret_managed_variables')) {
             return;
         }
 
         $environment = $this->app->make(EnvironmentService::class);
 
-        foreach (SecretVariable::managedEnvNames() as $envName) {
+        foreach (ManagedVariable::names() as $envName) {
             $environment->setEnvironmentKey(
                 $envName,
                 fn ($server) => SecretVariable::valueFor($server, $envName) ?? '',

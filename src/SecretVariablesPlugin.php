@@ -2,17 +2,23 @@
 
 namespace WisdomIT\SecretVariables;
 
+use App\Contracts\Plugins\HasPluginSettings;
 use Filament\Contracts\Plugin;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Panel;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Section;
+use Illuminate\Support\Facades\DB;
+use WisdomIT\SecretVariables\Models\ManagedVariable;
+use WisdomIT\SecretVariables\Models\SecretVariable;
 
 /**
- * Filament plugin contract. Pelican requires `class` in plugin.json to name a type that
- * implements this — without it the plugin errors with `Undefined array key "class"`.
+ * Filament plugin contract, plus the settings screen.
  *
- * The real work is in {@see Providers\SecretVariablesProvider}, which Pelican discovers
- * automatically from `src/Providers/`.
+ * ⚠ Settings live behind the panel's own **Settings** button on the plugin list, not on a
+ *   page of our own. That is where users look, and it is what `HasPluginSettings` is for.
  */
-class SecretVariablesPlugin implements Plugin
+class SecretVariablesPlugin implements Plugin, HasPluginSettings
 {
     public function getId(): string
     {
@@ -22,4 +28,68 @@ class SecretVariablesPlugin implements Plugin
     public function register(Panel $panel): void {}
 
     public function boot(Panel $panel): void {}
+
+    /** @return Component[] */
+    public function getSettingsForm(): array
+    {
+        return [
+            Section::make(trans('secret-variables::strings.section_managed'))
+                ->description(trans('secret-variables::strings.section_managed_help'))
+                ->schema([
+                    CheckboxList::make('managed')
+                        ->hiddenLabel()
+                        ->options($this->variableOptions())
+                        ->descriptions($this->variableDescriptions())
+                        ->columns(2)
+                        ->searchable()
+                        ->bulkToggleable(),
+                ]),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function getSettingsFormData(): array
+    {
+        return ['managed' => ManagedVariable::names()];
+    }
+
+    /** @param array<mixed, mixed> $data */
+    public function saveSettings(array $data): void
+    {
+        ManagedVariable::sync((array) ($data['managed'] ?? []));
+    }
+
+    /**
+     * Every env name the panel's eggs declare, so an admin picks rather than types.
+     *
+     * ⚠ Names, not ids. Eggs get re-imported and their variable rows are replaced; a name
+     *   survives that, an id does not.
+     *
+     * @return array<string, string>
+     */
+    private function variableOptions(): array
+    {
+        return DB::table('egg_variables')
+            ->select('env_variable')
+            ->distinct()
+            ->orderBy('env_variable')
+            ->pluck('env_variable', 'env_variable')
+            ->all();
+    }
+
+    /**
+     * Tell the admin which variables already hold a value here — unticking one of those
+     * is destructive, and the form should say so before they do it.
+     *
+     * @return array<string, string>
+     */
+    private function variableDescriptions(): array
+    {
+        return SecretVariable::query()
+            ->selectRaw('env_variable, count(*) as total')
+            ->groupBy('env_variable')
+            ->pluck('total', 'env_variable')
+            ->map(fn ($total) => trans('secret-variables::strings.stored_on', ['count' => $total]))
+            ->all();
+    }
 }

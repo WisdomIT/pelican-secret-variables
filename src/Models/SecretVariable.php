@@ -4,8 +4,6 @@ namespace WisdomIT\SecretVariables\Models;
 
 use App\Models\Server;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * A credential held outside `server_variables`.
@@ -29,32 +27,21 @@ class SecretVariable extends Model
     protected $hidden = ['value'];
 
     /**
-     * Env names this plugin manages, across all servers.
+     * Env names this plugin manages.
      *
-     * The environment builder needs the list once per boot to register its overrides, so
-     * this is cached — a query per request for a list that changes when an admin edits
-     * settings is not worth it.
-     *
-     * ⚠ Anything that adds or removes a managed variable must call {@see forgetManaged()}.
+     * ⚠ Delegates to {@see ManagedVariable} — the declaration lives there, not here.
+     *   Deriving it from stored secrets would never intercept a first write.
      *
      * @return array<int, string>
      */
     public static function managedEnvNames(): array
     {
-        if (!Schema::hasTable('secret_variables')) {
-            return [];
-        }
-
-        return Cache::remember(
-            'secret-variables.managed',
-            now()->addMinutes(10),
-            fn () => static::query()->distinct()->pluck('env_variable')->all(),
-        );
+        return ManagedVariable::names();
     }
 
     public static function forgetManaged(): void
     {
-        Cache::forget('secret-variables.managed');
+        ManagedVariable::forget();
     }
 
     /**
