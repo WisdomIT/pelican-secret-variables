@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use WisdomIT\SecretVariables\Models\ManagedVariable;
 use WisdomIT\SecretVariables\Models\SecretVariable;
+use WisdomIT\SecretVariables\Support\ActivityRedactor;
 use WisdomIT\SecretVariables\Support\StartupFieldGuard;
 use WisdomIT\SecretVariables\Support\VariableInterceptor;
 
@@ -56,6 +57,9 @@ class SecretVariablesProvider extends ServiceProvider
 
             // 보여 주는 쪽은 Startup 폼에서만 손본다.
             StartupFieldGuard::register();
+
+            // The panel logs the typed value next to the edit; keep it out of the log.
+            ActivityRedactor::register();
         });
     }
 
