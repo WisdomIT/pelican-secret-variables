@@ -3,7 +3,7 @@
     "name": "Secret Variables",
     "author": "WisdomIT",
     "description": "Keep credentials out of the startup form and out of the database in plain text.",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "category": "plugin",
     "url": "https://github.com/WisdomIT/pelican-secret-variables",
     "update_url": "https://raw.githubusercontent.com/WisdomIT/pelican-secret-variables/main/update.json",
