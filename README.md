@@ -41,6 +41,8 @@ An admin picks which variables are secret, on the plugin's **Settings** screen. 
 - The Startup page shows a write-only field: you can replace the value, you cannot read it
   back
 - The real value is handed to wings **only when the container configuration is built**
+- Activity log entries for an edit show `••••••••` instead of the typed value — the panel
+  logs old and new values for every startup edit, readable by anyone with `activity.read`
 
 ### The write is stopped once, not per form
 
@@ -113,6 +115,10 @@ fallback would defeat the point, so the honest fallback is usually to refuse the
 
 ## What it does *not* do
 
+**It does not clean up what was logged before.** Entries written before v0.1.2, or
+before a variable was marked as managed, keep whatever value they recorded. Check the
+server's activity log and rotate the credential if it was ever typed in while exposed.
+
 **It does not stop a value from being needed at boot.** A common instinct is to use the
 credential during install and then delete it. For Steam games that breaks quietly: the
 `steamcmd` images run an update on **every** container start —
@@ -148,6 +154,7 @@ than a settings save should quietly take.
 ## Requirements
 
 - Pelican Panel `v1.0.0-beta35` or newer
+- Tested on `v1.0.0-beta36` and on `v1.0.0-rc.4` with Wings `v1.0.0-rc.3`
 
 ## License
 
